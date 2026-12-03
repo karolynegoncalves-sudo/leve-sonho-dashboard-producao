@@ -237,6 +237,8 @@ input[type=checkbox].ck-ok{width:15px;height:15px;cursor:pointer;accent-color:#2
 input.inp-estq{width:80px;padding:3px 5px;border:1px solid #ccc;border-radius:4px;font-size:11px;text-align:right}
 
 input.inp-estq:focus{outline:none;border-color:#3949ab}
+input.inp-estq.estq-velho{background:#fff3b0;border-color:#e0a800}
+td.temos-velho{background:#fff3b0}
 
 .falta-pos{color:#c62828;font-weight:bold}
 
@@ -3139,9 +3141,25 @@ function mkCkInput(tab, key, checked, onchange){
 
 }
 
+// Contagem do "Temos" com mais de 7 dias = destaque amarelo (so visual)
+function idadeContagem(tab,key){
+  try{
+    const e=(st[tab]||{})[key];
+    if(!e||!e.at) return null;
+    const d=new Date(e.at); if(isNaN(d)) return null;
+    return Math.floor((Date.now()-d.getTime())/86400000);
+  }catch(x){ return null; }
+}
+function contagemVelha(tab,key){ const i=idadeContagem(tab,key); return i!==null&&i>7; }
+function dicaContagem(tab,key){
+  const i=idadeContagem(tab,key);
+  if(i===null||i<=7) return '';
+  return ` title="Contado há ${i} dias — recontar o estoque"`;
+}
 function mkQtyInput(tab, key, val, oninput, disabled){
 
-  return `<input class="inp-estq" type="number" min="0" step="1" placeholder="—" value="${val}" ${disabled?'disabled':''} oninput="${oninput}">`;
+  const v=contagemVelha(tab,key);
+  return `<input class="inp-estq${v?' estq-velho':''}" type="number" min="0" step="1" placeholder="—" value="${val}" ${disabled?'disabled':''} oninput="${oninput}"${v?dicaContagem(tab,key):''}>`;
 
 }
 
@@ -3557,7 +3575,7 @@ function calcListaCompras(){
 
     const falta=nec-temos;
 
-    if(falta>0) itens.push({aba:label,item,unidade,necessario:nec,temos,falta:Math.round(falta)});
+    if(falta>0) itens.push({aba:label,item,unidade,necessario:nec,temos,falta:Math.round(falta),velho:(function(){ try{ if(!s.at) return null; const d=new Date(s.at); if(isNaN(d)) return null; const i=Math.floor((Date.now()-d.getTime())/86400000); return i>7?i:null; }catch(x){ return null; } })()});
 
   };
 
@@ -3707,7 +3725,7 @@ function renderListaCompras(){
 
       <td class="r">${i.necessario} ${i.unidade}</td>
 
-      <td class="r">${i.temos} ${i.unidade}</td>
+      <td class="r${i.velho?' temos-velho':''}"${i.velho?` title="Contado há ${i.velho} dias — recontar o estoque"`:''}>${i.temos} ${i.unidade}</td>
 
       <td class="r"><span class="falta-pos">▲ ${i.falta} ${i.unidade}</span></td>
 
@@ -3740,6 +3758,8 @@ function togSt(tab, key, nec, el){
   if(!st[tab][key]) st[tab][key]={ok:false,qty:''};
 
   st[tab][key].ok=el.checked;
+  st[tab][key].at=new Date().toISOString();
+  { const rw=document.getElementById(`${tab}-row-${key}`); const ip=rw&&rw.querySelector('.inp-estq'); if(ip){ ip.classList.remove('estq-velho'); ip.removeAttribute('title'); } }
 
   if(el.checked) st[tab][key].necessarioRef=nec; // confirma "revisei com o necessario de agora"
 
@@ -3768,6 +3788,7 @@ function updSt(tab, key, nec, el){
   if(!st[tab][key]) st[tab][key]={ok:false,qty:''};
 
   st[tab][key].qty=el.value;
+  st[tab][key].at=new Date().toISOString(); el.classList.remove('estq-velho'); el.removeAttribute('title');
 
   if(st[tab][key].ok) st[tab][key].necessarioRef=nec; // digitar tambem conta como revisao
 
