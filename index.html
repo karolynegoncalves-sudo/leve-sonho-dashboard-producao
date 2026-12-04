@@ -3174,22 +3174,22 @@ function applyRemoteState(rowsIn){
 
       // campo2 agora e' JSON {qty, necessarioRef} - com compat pro formato
       // antigo (campo2 = so o numero/string do qty, sem necessarioRef)
-      let qty='', necessarioRef=undefined;
+      let qty='', necessarioRef=undefined, contadoEm='';
       if(campo2){
         try{
           const p=JSON.parse(campo2);
           if(p&&typeof p==='object'){
             qty=(p.qty===undefined||p.qty===null)?'':p.qty;
-            necessarioRef=(p.necessarioRef===undefined||p.necessarioRef===null)?undefined:p.necessarioRef;
+            necessarioRef=(p.necessarioRef===undefined||p.necessarioRef===null)?undefined:p.necessarioRef; contadoEm=p.contadoEm||'';
           } else { qty=campo2; }
         }catch(e){ qty=campo2; } // formato antigo, pre-necessarioRef
       }
 
       const cur=st[aba][chave];
 
-      if(!cur||cur.ok!==ok||String(cur.qty??'')!==String(qty)||String(cur.necessarioRef??'')!==String(necessarioRef??'')||cur.by!==by){
+      if(!cur||cur.ok!==ok||String(cur.qty??'')!==String(qty)||String(cur.necessarioRef??'')!==String(necessarioRef??'')||cur.by!==by||String(cur.contadoEm||'')!==String(contadoEm||'')){
 
-        st[aba][chave]={ok,qty,necessarioRef,by,at};
+        st[aba][chave]={ok,qty,necessarioRef,by,at,contadoEm};
 
         changed=true;
 
@@ -3263,8 +3263,8 @@ function mkCkInput(tab, key, checked, onchange){
 function idadeContagem(tab,key){
   try{
     const e=(st[tab]||{})[key];
-    if(!e||!e.at) return null;
-    const d=new Date(e.at); if(isNaN(d)) return null;
+    if(!e||!(e.contadoEm||e.at)) return null;
+    const d=new Date(e.contadoEm||e.at); if(isNaN(d)) return null;
     return Math.floor((Date.now()-d.getTime())/86400000);
   }catch(x){ return null; }
 }
@@ -3693,7 +3693,7 @@ function calcListaCompras(){
 
     const falta=nec-temos;
 
-    if(falta>0) itens.push({aba:label,item,unidade,necessario:nec,temos,falta:Math.round(falta),velho:(function(){ try{ if(!s.at) return null; const d=new Date(s.at); if(isNaN(d)) return null; const i=Math.floor((Date.now()-d.getTime())/86400000); return i>7?i:null; }catch(x){ return null; } })()});
+    if(falta>0) itens.push({aba:label,item,unidade,necessario:nec,temos,falta:Math.round(falta),velho:(function(){ try{ if(!(s.contadoEm||s.at)) return null; const d=new Date(s.contadoEm||s.at); if(isNaN(d)) return null; const i=Math.floor((Date.now()-d.getTime())/86400000); return i>7?i:null; }catch(x){ return null; } })()});
 
   };
 
@@ -3869,13 +3869,13 @@ function reconferirEDecidirExibir(tab,key,nec){
 }
 function stPayload(tab,key){
   const s=st[tab][key];
-  return JSON.stringify({qty:(s.qty===undefined||s.qty===null)?'':s.qty, necessarioRef:(s.necessarioRef===undefined?null:s.necessarioRef)});
+  const o={qty:(s.qty===undefined||s.qty===null)?'':s.qty, necessarioRef:(s.necessarioRef===undefined?null:s.necessarioRef)}; if(s.contadoEm) o.contadoEm=s.contadoEm; return JSON.stringify(o);
 }
 function togSt(tab, key, nec, el){
 
   if(!st[tab][key]) st[tab][key]={ok:false,qty:''};
 
-  st[tab][key].ok=el.checked;
+  st[tab][key].ok=el.checked; st[tab][key].contadoEm='';
   st[tab][key].at=new Date().toISOString();
   { const rw=document.getElementById(`${tab}-row-${key}`); const ip=rw&&rw.querySelector('.inp-estq'); if(ip){ ip.classList.remove('estq-velho'); ip.removeAttribute('title'); } }
 
@@ -3906,7 +3906,7 @@ function updSt(tab, key, nec, el){
   if(!st[tab][key]) st[tab][key]={ok:false,qty:''};
 
   st[tab][key].qty=el.value;
-  st[tab][key].at=new Date().toISOString(); el.classList.remove('estq-velho'); el.removeAttribute('title');
+  st[tab][key].at=new Date().toISOString(); st[tab][key].contadoEm=''; el.classList.remove('estq-velho'); el.removeAttribute('title');
 
   if(st[tab][key].ok) st[tab][key].necessarioRef=nec; // digitar tambem conta como revisao
 
